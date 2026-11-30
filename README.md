@@ -4,6 +4,8 @@
 
 ![DriveGuardian Logo](https://img.shields.io/badge/DriveGuardian-AI%20Powered-blue?style=for-the-badge&logo=shield)
 
+![Demo](docs/demo.gif)
+
 **AI-powered roadside assistance platform with real-time provider matching**
 
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
