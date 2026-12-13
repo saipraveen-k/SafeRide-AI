@@ -13,7 +13,7 @@
 [![React](https://img.shields.io/badge/react-18+-blue.svg)](https://reactjs.org/)
 [![MongoDB](https://img.shields.io/badge/mongodb-6+-green.svg)](https://www.mongodb.com/)
 
-[Live Demo](#) • [Documentation](#documentation) • [Report Bug](#issues) • [Request Feature](#issues/new)
+[Documentation](#documentation) • [Report a bug](https://github.com/saipraveen-k/SafeRide-AI/issues)
 
 </div>
 
@@ -95,8 +95,8 @@ DriveGuardian is a comprehensive roadside assistance platform that leverages AI 
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/driveguardian.git
-   cd driveguardian
+   git clone https://github.com/saipraveen-k/SafeRide-AI.git
+   cd SafeRide-AI
    ```
 
 2. **Install dependencies**
@@ -433,9 +433,7 @@ driveguardian/
 ### Getting Help
 
 - 📖 [Documentation](#documentation)
-- 🐛 [Report Issues](https://github.com/yourusername/driveguardian/issues)
-- 💬 [Discussions](https://github.com/yourusername/driveguardian/discussions)
-- 📧 [Email Support](mailto:support@driveguardian.com)
+- 🐛 [Report issues](https://github.com/saipraveen-k/SafeRide-AI/issues)
 
 ### FAQ
 
@@ -466,17 +464,8 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-## 🌟 Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=yourusername/driveguardian&type=Date)](https://star-history.com/#yourusername/driveguardian&Date)
-
----
-
 <div align="center">
 
-**Made with ❤️ by the DriveGuardian Team**
-
-[![Twitter](https://img.shields.io/badge/Twitter-%231DA1F2.svg?style=for-the-badge&logo=Twitter&logoColor=white)](https://twitter.com/driveguardian)
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-%230077B5.svg?style=for-the-badge&logo=LinkedIn&logoColor=white)](https://linkedin.com/company/driveguardian)
+**Built by [Sai Praveen](https://github.com/saipraveen-k)**
 
 </div>
