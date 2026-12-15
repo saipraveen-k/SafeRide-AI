@@ -19,11 +19,13 @@
 
 ## 🚀 Overview
 
-DriveGuardian is a comprehensive roadside assistance platform that leverages AI to predict vehicle issues, detect problems through image and audio analysis, and connect users with nearby service providers in real-time. Our 3-stage workflow ensures quick and efficient assistance: **Predict → Detect → Act**.
+DriveGuardian is a roadside assistance platform that connects stranded drivers with nearby service providers in real time. It can also send an uploaded photo or engine recording to a vision/audio model and show what the model reports, alongside a rule-based breakdown-risk score. The workflow is **Predict → Detect → Act**.
+
+> **On the diagnosis feature:** it is a convenience, not a mechanic. The model's output is shown with its confidence and its stated reason so a person can judge it. If no model is configured, or a call fails, the app says diagnosis is unavailable rather than showing a guess, and the user continues without it.
 
 ### ✨ Key Features
 
-- **🧠 AI-Powered Diagnostics**: Image and audio analysis for instant issue detection
+- **🧠 Photo and engine-sound diagnosis**: a vision/audio model reads an uploaded photo or engine recording and reports what it finds, with a confidence score and a one-line reason. Optional: set `GEMINI_API_KEY` to turn it on. Without a key the feature reports that it is unavailable, and the rest of the platform works as normal
 - **📍 Real-Time Tracking**: Live provider location tracking and ETA updates
 - **📱 Multi-Platform**: Responsive web app for users, providers, and administrators
 - **🔔 Smart Notifications**: Real-time alerts and status updates via Socket.io
@@ -79,7 +81,7 @@ DriveGuardian is a comprehensive roadside assistance platform that leverages AI 
 #### External Services
 - **Google Maps API** for location services
 - **Cloudinary/Firebase Storage** for file storage
-- **AI Services** (placeholder for ML models)
+- **Gemini API** for photo and engine-sound diagnosis (optional; see `GEMINI_API_KEY`)
 
 ---
 
@@ -170,9 +172,9 @@ UPLOAD_PATH=uploads/
 
 ## 📱 Features Deep Dive
 
-### 🔮 AI Prediction System
+### 🔮 Breakdown risk score
 
-Our dummy AI system analyzes vehicle data to predict potential issues:
+A transparent rule-based scorer (not a trained model) turns vehicle data into a risk level. The same inputs always give the same score, and every point added is tied to a stated reason:
 
 ```javascript
 // Risk factors considered:
@@ -182,23 +184,27 @@ Our dummy AI system analyzes vehicle data to predict potential issues:
 - Vehicle age (> 10 years = higher risk)
 ```
 
-### 📸 Image Detection
+### 📸 Photo diagnosis
 
-Upload photos of your vehicle for instant AI analysis:
+Upload a photo of your vehicle and the model reports one or more of:
 
-- **Flat tire detection**
-- **Smoke/leak identification**
-- **Damage assessment**
-- **Confidence scoring**
+- **Flat tire**
+- **Smoke or leak**
+- **Visible damage**
+- **Normal** (nothing found)
 
-### 🎤 Audio Analysis
+Each result carries a confidence score and one sentence naming what in the image led to it. Accuracy has not been measured against a labelled test set, so treat the output as a prompt to look closer, not a diagnosis.
 
-Record engine sounds for diagnostic insights:
+### 🎤 Engine-sound diagnosis
 
-- **Normal operation**
-- **Engine misfire detection**
-- **Battery issue identification**
-- **Audio confidence metrics**
+Record the engine and the model reports one of:
+
+- **Normal**
+- **Misfire**
+- **Battery issue**
+- **Unknown** (recording too short, too noisy, or not an engine)
+
+Same caveat as above: it is unmeasured, and it reports "unknown" rather than guessing.
 
 ### 🗺️ Real-Time Tracking
 
@@ -273,10 +279,14 @@ GET  /api/admin/analytics
 ### AI Endpoints
 
 ```http
+GET  /api/ai/status          # whether diagnosis is configured on this server
+POST /api/ai/analyze         # photo and/or engine recording together
 POST /api/ai/analyze-image
 POST /api/ai/analyze-audio
-POST /api/ai/predict-risk
+POST /api/ai/predict-risk    # rule-based risk score
 ```
+
+When diagnosis is not configured, the analyze endpoints return HTTP 503 with a reason. They never return a fabricated result.
 
 ---
 
@@ -440,8 +450,8 @@ driveguardian/
 **Q: How do I get a Google Maps API key?**
 A: Visit [Google Cloud Console](https://console.cloud.google.com/) and enable the Maps JavaScript API.
 
-**Q: Can I use my own AI models?**
-A: Yes! Replace the dummy AI functions in `/backend/routes/ai.js` with your ML models.
+**Q: Can I use my own models?**
+A: Yes. `/backend/services/vehicleDiagnosis.js` is the only place that calls a model. Swap the `callModel` function for your own and keep the same return shape, including `available: false` on failure so the app keeps reporting honestly.
 
 **Q: How do I add new issue types?**
 A: Update the issue types array in frontend components and backend validation.

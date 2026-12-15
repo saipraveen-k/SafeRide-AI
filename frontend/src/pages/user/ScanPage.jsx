@@ -138,38 +138,6 @@ const ScanPage = () => {
     }
   };
 
-  const generateFallbackResults = () => {
-    console.log('🤖 Generating fallback AI results...');
-    
-    const results = {};
-    
-    // Fallback image analysis
-    if (images.length > 0) {
-      const possibleIssues = ['flat_tire', 'smoke', 'damage', 'leak'];
-      const randomIssue = possibleIssues[Math.floor(Math.random() * possibleIssues.length)];
-      
-      results.image = {
-        detected: Math.random() > 0.3,
-        issues: Math.random() > 0.3 ? [randomIssue] : ['normal'],
-        confidence: 70 + Math.floor(Math.random() * 25)
-      };
-    }
-    
-    // Fallback audio analysis
-    if (audioFile) {
-      const statuses = ['normal', 'misfire', 'battery_issue'];
-      const randomStatus = statuses[Math.floor(Math.random() * statuses.length)];
-      
-      results.audio = {
-        detected: randomStatus !== 'normal',
-        engineStatus: randomStatus,
-        confidence: 65 + Math.floor(Math.random() * 30)
-      };
-    }
-    
-    return results;
-  };
-
   const analyzeFiles = async () => {
     if (images.length === 0 && !audioFile) {
       setError('Please upload images or record audio for analysis');
@@ -210,41 +178,30 @@ const ScanPage = () => {
       // Navigate to result page with analysis data
       navigate('/app/analysis-result', { state: { analysis: results } });
     } catch (error) {
+      // There is no offline fallback here on purpose. Showing an invented
+      // diagnosis for someone's vehicle would be worse than showing none, so
+      // a failure is reported as a failure and the user can still request
+      // help without it.
       console.error('Analysis error:', error);
-      
-      // Better error handling with fallback
-      let errorMessage = 'Analysis failed. Please try again.';
-      let fallbackResults = null;
-      
+
+      let errorMessage = 'Diagnosis failed. You can still request help without it.';
+
       if (error.response) {
-        // Server responded with error status
+        // Server responded with an error status
         console.error('Error response:', error.response.data);
-        errorMessage = error.response.data?.message || 'Server error occurred';
-        
-        // Create fallback results if server is down
-        if (error.response.status >= 500) {
-          console.log('🔄 Using fallback AI logic...');
-          fallbackResults = generateFallbackResults();
-        }
+        errorMessage = error.response.data?.message
+          || 'Diagnosis is unavailable right now. You can still request help without it.';
       } else if (error.request) {
-        // Network error - use fallback
+        // Network error
         console.error('Network error:', error.request);
-        errorMessage = 'Network error. Using offline analysis.';
-        fallbackResults = generateFallbackResults();
+        errorMessage = 'Could not reach the server. You can still request help without a diagnosis.';
       } else {
         // Other error
         console.error('Other error:', error.message);
         errorMessage = 'Unexpected error occurred.';
-        fallbackResults = generateFallbackResults();
       }
-      
-      // If we have fallback results, use them
-      if (fallbackResults) {
-        console.log('🎯 Using fallback analysis:', fallbackResults);
-        navigate('/app/analysis-result', { state: { analysis: fallbackResults } });
-      } else {
-        setError(errorMessage);
-      }
+
+      setError(errorMessage);
     } finally {
       setIsAnalyzing(false);
     }

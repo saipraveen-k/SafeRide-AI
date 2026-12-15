@@ -37,20 +37,30 @@ const AnalysisResultPage = () => {
     }
   }, [analysisData, navigate]);
 
+  // A result counts only when the server actually analysed the file.
+  // `available: false` means diagnosis was unavailable, and is never shown
+  // as if it were a finding.
+  const imageResult = analysisData?.image?.available ? analysisData.image : null;
+  const audioResult = analysisData?.audio?.available ? analysisData.audio : null;
+  const unavailableReasons = [analysisData?.image, analysisData?.audio]
+    .filter((result) => result && result.available === false)
+    .map((result) => result.reason)
+    .filter(Boolean);
+
   const getIssueFromAnalysis = () => {
     if (!analysisData) return 'other';
-    
+
     // Prioritize image analysis
-    if (analysisData.image && analysisData.image.detected) {
-      const issues = analysisData.image.issues;
+    if (imageResult && imageResult.detected) {
+      const issues = imageResult.issues;
       if (issues.includes('flat_tire')) return 'tire';
       if (issues.includes('smoke') || issues.includes('leak')) return 'engine';
       if (issues.includes('damage')) return 'accident';
     }
-    
+
     // Check audio analysis
-    if (analysisData.audio && analysisData.audio.detected) {
-      const status = analysisData.audio.engineStatus;
+    if (audioResult && audioResult.detected) {
+      const status = audioResult.engineStatus;
       if (status === 'misfire') return 'engine';
       if (status === 'battery_issue') return 'battery';
     }
@@ -61,8 +71,8 @@ const AnalysisResultPage = () => {
   const getConfidence = () => {
     if (!analysisData) return 0;
     
-    const imageConf = analysisData.image?.confidence || 0;
-    const audioConf = analysisData.audio?.confidence || 0;
+    const imageConf = imageResult?.confidence || 0;
+    const audioConf = audioResult?.confidence || 0;
     
     // Return the higher confidence
     return Math.max(imageConf, audioConf);
@@ -70,7 +80,12 @@ const AnalysisResultPage = () => {
 
   const getSuggestion = () => {
     if (!analysisData) return 'Unable to provide suggestion';
-    
+
+    if (!imageResult && !audioResult) {
+      return 'No diagnosis was available for your files, so nothing was assessed. '
+        + 'Pick the issue type yourself below and request help.';
+    }
+
     const issue = getIssueFromAnalysis();
     
     switch (issue) {
@@ -105,10 +120,8 @@ const AnalysisResultPage = () => {
       formData.append('priority', getIssueFromAnalysis() === 'accident' ? 'urgent' : 'medium');
 
       // Add files if available
-      if (analysisData.image) {
-        // Note: In a real app, you'd need to re-upload the files
-        // For now, we'll create the request without files
-      }
+      // Note: the files are not re-uploaded here; the request is created
+      // without them.
 
       const response = await api.post('/user/request-help', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
@@ -185,7 +198,7 @@ const AnalysisResultPage = () => {
             AI Analysis Results
           </h1>
           <p className="text-gray-600 dark:text-gray-300">
-            Here's what our AI detected from your vehicle analysis
+            Here's what the model reported from the files you uploaded
           </p>
         </div>
 
@@ -215,14 +228,14 @@ const AnalysisResultPage = () => {
                 <div className="text-sm text-gray-600 dark:text-gray-300">Confidence</div>
               </div>
               
-              {analysisData.image && (
+              {imageResult && (
                 <div className="text-center">
                   <Camera className="w-8 h-8 mx-auto mb-1 text-gray-400" />
                   <div className="text-sm text-gray-600 dark:text-gray-300">Image</div>
                 </div>
               )}
-              
-              {analysisData.audio && (
+
+              {audioResult && (
                 <div className="text-center">
                   <Mic className="w-8 h-8 mx-auto mb-1 text-gray-400" />
                   <div className="text-sm text-gray-600 dark:text-gray-300">Audio</div>
@@ -231,9 +244,29 @@ const AnalysisResultPage = () => {
             </div>
           </div>
 
+          {/* Diagnosis unavailable notice */}
+          {unavailableReasons.length > 0 && (
+            <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl p-6 mb-8">
+              <h3 className="font-semibold text-yellow-800 dark:text-yellow-300 mb-2 flex items-center">
+                <AlertTriangle className="w-5 h-5 mr-2" />
+                Diagnosis unavailable
+              </h3>
+              <ul className="space-y-1">
+                {unavailableReasons.map((reason, index) => (
+                  <li key={index} className="text-sm text-yellow-800 dark:text-yellow-200">
+                    {reason}
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-yellow-800 dark:text-yellow-200 mt-2">
+                Your files were uploaded. Choose the issue type below and request help as usual.
+              </p>
+            </div>
+          )}
+
           {/* Detailed Analysis */}
           <div className="grid md:grid-cols-2 gap-6 mb-8">
-            {analysisData.image && (
+            {imageResult && (
               <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-6">
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
                   <Camera className="w-5 h-5 mr-2" />
@@ -244,17 +277,17 @@ const AnalysisResultPage = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-gray-600 dark:text-gray-300">Status:</span>
                     <span className={`text-sm font-medium ${
-                      analysisData.image.detected ? 'text-yellow-600' : 'text-green-600'
+                      imageResult.detected ? 'text-yellow-600' : 'text-green-600'
                     }`}>
-                      {analysisData.image.detected ? 'Issues Found' : 'Normal'}
+                      {imageResult.detected ? 'Issues Found' : 'Normal'}
                     </span>
                   </div>
                   
-                  {analysisData.image.detected && (
+                  {imageResult.detected && (
                     <div>
                       <span className="text-sm text-gray-600 dark:text-gray-300">Detected:</span>
                       <ul className="mt-1 space-y-1">
-                        {analysisData.image.issues.map((issue, index) => (
+                        {imageResult.issues.map((issue, index) => (
                           <li key={index} className="text-sm text-gray-700 dark:text-gray-300">
                             • {issue.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
                           </li>
@@ -266,14 +299,14 @@ const AnalysisResultPage = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-gray-600 dark:text-gray-300">Confidence:</span>
                     <span className="text-sm font-medium text-gray-900 dark:text-white">
-                      {analysisData.image.confidence}%
+                      {imageResult.confidence}%
                     </span>
                   </div>
                 </div>
               </div>
             )}
 
-            {analysisData.audio && (
+            {audioResult && (
               <div className="bg-gray-50 dark:bg-gray-700 rounded-xl p-6">
                 <h3 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center">
                   <Mic className="w-5 h-5 mr-2" />
@@ -284,23 +317,23 @@ const AnalysisResultPage = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-gray-600 dark:text-gray-300">Status:</span>
                     <span className={`text-sm font-medium ${
-                      analysisData.audio.detected ? 'text-yellow-600' : 'text-green-600'
+                      audioResult.detected ? 'text-yellow-600' : 'text-green-600'
                     }`}>
-                      {analysisData.audio.detected ? 'Issues Found' : 'Normal'}
+                      {audioResult.detected ? 'Issues Found' : 'Normal'}
                     </span>
                   </div>
                   
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-gray-600 dark:text-gray-300">Engine:</span>
                     <span className="text-sm font-medium text-gray-900 dark:text-white capitalize">
-                      {analysisData.audio.engineStatus.replace('_', ' ')}
+                      {audioResult.engineStatus.replace('_', ' ')}
                     </span>
                   </div>
                   
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-gray-600 dark:text-gray-300">Confidence:</span>
                     <span className="text-sm font-medium text-gray-900 dark:text-white">
-                      {analysisData.audio.confidence}%
+                      {audioResult.confidence}%
                     </span>
                   </div>
                 </div>
@@ -312,7 +345,7 @@ const AnalysisResultPage = () => {
           <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-6 mb-8">
             <h3 className="font-semibold text-blue-700 dark:text-blue-300 mb-3 flex items-center">
               <TrendingUp className="w-5 h-5 mr-2" />
-              AI Recommendation
+              Suggested next step
             </h3>
             <p className="text-blue-700 dark:text-blue-300">
               {suggestion}

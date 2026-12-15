@@ -3,6 +3,7 @@ const multer = require('multer');
 const path = require('path');
 const Request = require('../models/Request');
 const { protect } = require('../middleware/auth');
+const diagnosis = require('../services/vehicleDiagnosis');
 
 const router = express.Router();
 
@@ -35,33 +36,28 @@ const upload = multer({
   }
 });
 
+const uploadPath = (filename) => path.join(process.cwd(), 'uploads', filename);
+
 // All routes are protected
 router.use(protect);
 
-// @desc    Test AI endpoint
-// @route   POST /api/ai/test
+// @desc    Report whether diagnosis is configured on this deployment
+// @route   GET /api/ai/status
 // @access  Private
-router.post('/test', async (req, res) => {
-  try {
-    console.log('🧪 AI test endpoint hit');
-    res.status(200).json({
-      success: true,
-      message: 'AI test endpoint working',
-      data: {
-        test: 'AI routes are accessible',
-        timestamp: new Date().toISOString()
-      }
-    });
-  } catch (error) {
-    console.error('AI test error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'AI test failed'
-    });
-  }
+router.get('/status', (req, res) => {
+  res.status(200).json({
+    success: true,
+    data: {
+      diagnosisConfigured: diagnosis.isConfigured(),
+      message: diagnosis.isConfigured()
+        ? 'Photo and engine-sound diagnosis is available.'
+        : 'Photo and engine-sound diagnosis is not configured on this server. '
+          + 'Requests can still be submitted and matched with providers.'
+    }
+  });
 });
 
-// @desc    Combined AI analysis (image + audio)
+// @desc    Combined analysis (image + audio)
 // @route   POST /api/ai/analyze
 // @access  Private
 router.post('/analyze', upload.fields([
@@ -69,41 +65,39 @@ router.post('/analyze', upload.fields([
   { name: 'audio', maxCount: 1 }
 ]), async (req, res) => {
   try {
-    console.log('🔍 Combined AI analysis request');
-    console.log('📸 Files:', Object.keys(req.files));
-    
-    const results = {};
-    
-    // Analyze image if provided
-    if (req.files.image && req.files.image[0]) {
-      console.log('📸 Analyzing image:', req.files.image[0].filename);
-      results.image = analyzeImageDummy(req.files.image[0].filename);
-    }
-    
-    // Analyze audio if provided
-    if (req.files.audio && req.files.audio[0]) {
-      console.log('🎵 Analyzing audio:', req.files.audio[0].filename);
-      results.audio = analyzeAudioDummy(req.files.audio[0].filename);
-    }
-    
-    // If no files provided, return error
-    if (Object.keys(results).length === 0) {
+    const files = req.files || {};
+
+    if (!files.image && !files.audio) {
       return res.status(400).json({
         success: false,
         message: 'At least one file (image or audio) is required'
       });
     }
-    
-    console.log('✅ Combined analysis complete:', results);
-    
-    res.status(200).json({
-      success: true,
-      message: 'Analysis completed successfully',
+
+    const results = {};
+
+    if (files.image && files.image[0]) {
+      results.image = await diagnosis.analyzeImage(uploadPath(files.image[0].filename));
+    }
+
+    if (files.audio && files.audio[0]) {
+      results.audio = await diagnosis.analyzeAudio(uploadPath(files.audio[0].filename));
+    }
+
+    // If nothing could actually be analysed, say so plainly rather than
+    // returning an empty-looking success.
+    const anyAvailable = Object.values(results).some((result) => result.available);
+
+    res.status(anyAvailable ? 200 : 503).json({
+      success: anyAvailable,
+      message: anyAvailable
+        ? 'Analysis completed'
+        : 'Diagnosis is unavailable. Your files were uploaded and you can still request help.',
       data: {
         analysis: results,
         files: {
-          image: req.files.image ? `/uploads/${req.files.image[0].filename}` : null,
-          audio: req.files.audio ? `/uploads/${req.files.audio[0].filename}` : null
+          image: files.image ? `/uploads/${files.image[0].filename}` : null,
+          audio: files.audio ? `/uploads/${files.audio[0].filename}` : null
         }
       }
     });
@@ -128,15 +122,14 @@ router.post('/analyze-image', upload.single('image'), async (req, res) => {
       });
     }
 
-    // Dummy AI analysis - in production, this would use a real ML model
-    const dummyAnalysis = analyzeImageDummy(req.file.filename);
+    const analysis = await diagnosis.analyzeImage(uploadPath(req.file.filename));
 
-    res.status(200).json({
-      success: true,
-      message: 'Image analysis completed',
+    res.status(analysis.available ? 200 : 503).json({
+      success: analysis.available,
+      message: analysis.available ? 'Image analysis completed' : analysis.reason,
       data: {
         imageUrl: `/uploads/${req.file.filename}`,
-        analysis: dummyAnalysis
+        analysis
       }
     });
   } catch (error) {
@@ -160,15 +153,14 @@ router.post('/analyze-audio', upload.single('audio'), async (req, res) => {
       });
     }
 
-    // Dummy AI analysis - in production, this would use audio processing
-    const dummyAnalysis = analyzeAudioDummy(req.file.filename);
+    const analysis = await diagnosis.analyzeAudio(uploadPath(req.file.filename));
 
-    res.status(200).json({
-      success: true,
-      message: 'Audio analysis completed',
+    res.status(analysis.available ? 200 : 503).json({
+      success: analysis.available,
+      message: analysis.available ? 'Audio analysis completed' : analysis.reason,
       data: {
         audioUrl: `/uploads/${req.file.filename}`,
-        analysis: dummyAnalysis
+        analysis
       }
     });
   } catch (error) {
@@ -180,17 +172,17 @@ router.post('/analyze-audio', upload.single('audio'), async (req, res) => {
   }
 });
 
-// @desc    Predict vehicle breakdown risk
+// @desc    Score breakdown risk from vehicle data (rule-based, not a model)
 // @route   POST /api/ai/predict-risk
 // @access  Private
 router.post('/predict-risk', async (req, res) => {
   try {
-    const { 
-      fuelLevel, 
-      lastServiceDate, 
-      mileage, 
-      vehicleAge, 
-      issueHistory 
+    const {
+      fuelLevel,
+      lastServiceDate,
+      mileage,
+      vehicleAge,
+      issueHistory
     } = req.body;
 
     // Validation
@@ -201,8 +193,7 @@ router.post('/predict-risk', async (req, res) => {
       });
     }
 
-    // Dummy prediction logic - in production, this would use ML models
-    const prediction = predictRiskDummy({
+    const prediction = scoreRisk({
       fuelLevel,
       lastServiceDate,
       mileage,
@@ -212,24 +203,24 @@ router.post('/predict-risk', async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: 'Risk prediction completed',
+      message: 'Risk score calculated',
       data: prediction
     });
   } catch (error) {
-    console.error('Risk prediction error:', error);
+    console.error('Risk scoring error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error predicting risk'
+      message: 'Error scoring risk'
     });
   }
 });
 
-// @desc    Process AI analysis for existing request
+// @desc    Run diagnosis on the files already attached to a request
 // @route   POST /api/ai/process-request/:requestId
 // @access  Private
 router.post('/process-request/:requestId', async (req, res) => {
   try {
-    const request = await Request.findById(req.params.id);
+    const request = await Request.findById(req.params.requestId);
 
     if (!request) {
       return res.status(404).json({
@@ -246,111 +237,76 @@ router.post('/process-request/:requestId', async (req, res) => {
       });
     }
 
-    // Process existing images and audio
-    let imageAnalysis = { detected: false, issues: [], confidence: 0 };
-    let audioAnalysis = { detected: false, engineStatus: 'unknown', confidence: 0 };
+    const aiDetection = {};
 
     if (request.images && request.images.length > 0) {
-      imageAnalysis = analyzeImageDummy(request.images[0].url);
+      const filename = path.basename(request.images[0].url);
+      const analysis = await diagnosis.analyzeImage(uploadPath(filename));
+      if (analysis.available) {
+        aiDetection.imageAnalysis = {
+          detected: analysis.detected,
+          issues: analysis.issues,
+          confidence: analysis.confidence,
+          rationale: analysis.rationale
+        };
+      }
     }
 
     if (request.audioFile) {
-      audioAnalysis = analyzeAudioDummy(request.audioFile.url);
+      const filename = path.basename(request.audioFile.url);
+      const analysis = await diagnosis.analyzeAudio(uploadPath(filename));
+      if (analysis.available) {
+        aiDetection.audioAnalysis = {
+          detected: analysis.detected,
+          engineStatus: analysis.engineStatus,
+          confidence: analysis.confidence,
+          rationale: analysis.rationale
+        };
+      }
     }
 
-    // Update request with AI results
-    request.aiDetection = {
-      imageAnalysis,
-      audioAnalysis,
-      prediction: predictRiskDummy({
-        fuelLevel: 50, // Default values for demo
-        lastServiceDate: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
-        mileage: 50000,
-        vehicleAge: 3
-      })
-    };
+    if (Object.keys(aiDetection).length === 0) {
+      return res.status(503).json({
+        success: false,
+        message: 'Diagnosis is unavailable, so the request was left unchanged.'
+      });
+    }
 
+    // Only fields that were actually analysed are written; nothing is filled in
+    // with defaults that would read as a real result.
+    request.aiDetection = { ...request.aiDetection, ...aiDetection };
     await request.save();
 
     res.status(200).json({
       success: true,
-      message: 'AI processing completed',
+      message: 'Diagnosis completed',
       data: {
         request
       }
     });
   } catch (error) {
-    console.error('Process request AI error:', error);
+    console.error('Process request error:', error);
     res.status(500).json({
       success: false,
-      message: 'Error processing AI analysis'
+      message: 'Error processing analysis'
     });
   }
 });
 
-// Dummy AI functions (replace with real ML models in production)
-
-function analyzeImageDummy(filename) {
-  // Simulate different detections based on filename hash
-  const hash = filename.split('').reduce((a, b) => {
-    a = ((a << 5) - a) + b.charCodeAt(0);
-    return a & a;
-  }, 0);
-  
-  const confidence = 60 + (Math.abs(hash) % 40); // 60-99% confidence
-  
-  const possibleIssues = ['flat_tire', 'smoke', 'damage', 'leak', 'normal'];
-  const detectedIssues = [];
-  
-  // Simulate detection based on hash
-  if (Math.abs(hash) % 3 === 0) {
-    detectedIssues.push('flat_tire');
-  }
-  if (Math.abs(hash) % 5 === 0) {
-    detectedIssues.push('smoke');
-  }
-  if (Math.abs(hash) % 7 === 0) {
-    detectedIssues.push('damage');
-  }
-  
-  if (detectedIssues.length === 0) {
-    detectedIssues.push('normal');
-  }
-  
-  return {
-    detected: detectedIssues.length > 0 && !detectedIssues.includes('normal'),
-    issues: detectedIssues,
-    confidence
-  };
-}
-
-function analyzeAudioDummy(filename) {
-  // Simulate engine sound analysis
-  const hash = filename.split('').reduce((a, b) => {
-    a = ((a << 5) - a) + b.charCodeAt(0);
-    return a & a;
-  }, 0);
-  
-  const confidence = 55 + (Math.abs(hash) % 45); // 55-99% confidence
-  
-  const statuses = ['normal', 'misfire', 'battery_issue'];
-  const statusIndex = Math.abs(hash) % statuses.length;
-  
-  return {
-    detected: statuses[statusIndex] !== 'normal',
-    engineStatus: statuses[statusIndex],
-    confidence
-  };
-}
-
-function predictRiskDummy(params) {
+/**
+ * Score breakdown risk from vehicle data.
+ *
+ * This is a transparent rule-based scorer with hand-set weights, not a
+ * trained model. It is deterministic: the same inputs always give the same
+ * score, and every point added is tied to a stated reason.
+ */
+function scoreRisk(params) {
   const { fuelLevel, lastServiceDate, mileage, vehicleAge, issueHistory } = params;
-  
-  // Calculate risk factors
+
   let riskScore = 0;
   const recommendations = [];
-  
-  // Fuel level risk
+
+  // Fuel level
   if (fuelLevel < 20) {
     riskScore += 30;
     recommendations.push('Refuel soon - low fuel detected');
@@ -358,8 +314,8 @@ function predictRiskDummy(params) {
     riskScore += 15;
     recommendations.push('Monitor fuel level');
   }
-  
-  // Service date risk
+
+  // Time since last service
   const daysSinceService = Math.floor((Date.now() - new Date(lastServiceDate)) / (1000 * 60 * 60 * 24));
   if (daysSinceService > 180) {
     riskScore += 25;
@@ -368,8 +324,8 @@ function predictRiskDummy(params) {
     riskScore += 10;
     recommendations.push('Consider routine maintenance check');
   }
-  
-  // Mileage risk
+
+  // Mileage
   if (mileage > 100000) {
     riskScore += 20;
     recommendations.push('High mileage detected - increased breakdown risk');
@@ -377,35 +333,34 @@ function predictRiskDummy(params) {
     riskScore += 10;
     recommendations.push('Monitor vehicle performance');
   }
-  
-  // Vehicle age risk
+
+  // Vehicle age
   if (vehicleAge > 10) {
     riskScore += 15;
     recommendations.push('Older vehicle - regular inspection recommended');
   } else if (vehicleAge > 5) {
     riskScore += 5;
   }
-  
-  // Issue history risk
+
+  // Issue history
   if (issueHistory && issueHistory.length > 0) {
     riskScore += Math.min(issueHistory.length * 5, 20);
     recommendations.push('Monitor recurring issues');
   }
-  
-  // Determine risk level
+
   let riskLevel = 'low';
   if (riskScore >= 60) {
     riskLevel = 'high';
   } else if (riskScore >= 30) {
     riskLevel = 'medium';
   }
-  
-  // Add default recommendation if none
+
   if (recommendations.length === 0) {
-    recommendations.push('Vehicle appears to be in good condition');
+    recommendations.push('No elevated risk factors found in the data provided');
   }
-  
+
   return {
+    method: 'rule-based',
     riskLevel,
     riskScore,
     recommendations,
@@ -419,3 +374,4 @@ function predictRiskDummy(params) {
 }
 
 module.exports = router;
+module.exports.scoreRisk = scoreRisk;
