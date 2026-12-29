@@ -267,6 +267,10 @@ GET  /api/provider/requests
 PUT  /api/provider/requests/:id/status
 ```
 
+### Creating an admin
+
+Nobody can sign up as an admin. From `backend/`, set `ADMIN_EMAIL`, `ADMIN_PHONE` and `ADMIN_PASSWORD` (12 characters or more), then run `npm run create-admin`.
+
 ### Admin Endpoints
 
 ```http

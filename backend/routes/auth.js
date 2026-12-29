@@ -20,6 +20,14 @@ router.post('/signup', async (req, res) => {
   try {
     const { name, email, phone, password, role = 'user' } = req.body;
 
+    // Admins are made with scripts/createAdmin.js, never by signing up.
+    if (!['user', 'provider'].includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Account type must be user or provider'
+      });
+    }
+
     // Validation
     if (!name || !email || !phone || !password) {
       return res.status(400).json({
