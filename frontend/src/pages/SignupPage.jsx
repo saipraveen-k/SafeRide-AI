@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Eye, EyeOff, Shield, AlertCircle, User, Wrench, Crown } from 'lucide-react';
+import { Eye, EyeOff, Shield, AlertCircle, User, Wrench } from 'lucide-react';
 
 const SignupPage = () => {
   const [searchParams] = useSearchParams();
-  const defaultRole = searchParams.get('role') || 'user';
+  const defaultRole = searchParams.get('role') === 'provider' ? 'provider' : 'user';
   
   const [formData, setFormData] = useState({
     name: '',
@@ -164,8 +164,6 @@ const SignupPage = () => {
     if (result.success) {
       const redirectPath = formData.role === 'provider' 
         ? '/app/provider/dashboard' 
-        : formData.role === 'admin'
-        ? '/app/admin/dashboard'
         : '/app/home';
       
       navigate(redirectPath, { replace: true });
@@ -226,7 +224,7 @@ const SignupPage = () => {
                 {/* Role Selection */}
                 <div>
                   <label className="label">Account Type</label>
-                  <div className="grid grid-cols-3 gap-3 mt-2">
+                  <div className="grid grid-cols-2 gap-3 mt-2">
                     <label className="relative">
                       <input
                         type="radio"
@@ -264,26 +262,6 @@ const SignupPage = () => {
                       }`}>
                         <Wrench className="w-6 h-6 mx-auto mb-1" />
                         <span className="text-xs font-medium">Provider</span>
-                      </div>
-                    </label>
-                    
-                    <label className="relative">
-                      <input
-                        type="radio"
-                        name="role"
-                        value="admin"
-                        checked={formData.role === 'admin'}
-                        onChange={handleChange}
-                        className="sr-only"
-                        disabled={isLoading}
-                      />
-                      <div className={`p-3 border-2 rounded-lg text-center cursor-pointer transition-colors ${
-                        formData.role === 'admin'
-                          ? 'border-primary bg-primary/10 text-primary'
-                          : 'border-gray-200 dark:border-gray-700 hover:border-gray-300'
-                      }`}>
-                        <Crown className="w-6 h-6 mx-auto mb-1" />
-                        <span className="text-xs font-medium">Admin</span>
                       </div>
                     </label>
                   </div>

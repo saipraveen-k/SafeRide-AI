@@ -21,14 +21,14 @@ const LandingPage = () => {
       <nav className="px-6 py-4 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-700">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center">
-            <Shield className="w-8 h-8 text-primary" />
-            <span className="ml-2 text-2xl font-bold text-gray-900 dark:text-white">DriveGuardian</span>
+            <Shield className="w-8 h-8 shrink-0 text-primary" />
+            <span className="ml-2 text-xl sm:text-2xl font-bold text-gray-900 dark:text-white">DriveGuardian</span>
           </div>
           <div className="flex items-center space-x-4">
-            <Link to="/login" className="text-gray-600 dark:text-gray-300 hover:text-primary transition-colors">
+            <Link to="/login" className="hidden sm:inline text-gray-600 dark:text-gray-300 hover:text-primary transition-colors">
               Login
             </Link>
-            <Link to="/signup" className="btn btn-primary">
+            <Link to="/signup" className="btn btn-primary whitespace-nowrap">
               Get Started
             </Link>
           </div>
@@ -55,7 +55,7 @@ const LandingPage = () => {
           
           <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4">
             <Link to="/signup" className="btn btn-primary btn-lg">
-              Start Free Trial
+              Create a free account
               <ArrowRight className="w-5 h-5 ml-2" />
             </Link>
             <Link to="/login" className="btn btn-outline btn-lg">
@@ -286,7 +286,7 @@ const LandingPage = () => {
             Ready to Drive with Confidence?
           </h2>
           <p className="text-xl text-gray-600 dark:text-gray-300 mb-8">
-            Join thousands of drivers who trust DriveGuardian for their roadside assistance needs.
+            Create a free account to get help on the road, or sign up as a provider to take requests nearby.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4">
             <Link to="/signup" className="btn btn-primary btn-lg">
