@@ -15,7 +15,7 @@ const fs = require('fs').promises;
 const path = require('path');
 
 const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
-const MODEL = process.env.DIAGNOSIS_MODEL || 'gemini-2.0-flash';
+const MODEL = process.env.DIAGNOSIS_MODEL || 'gemini-flash-latest';
 
 const IMAGE_ISSUES = ['flat_tire', 'smoke', 'damage', 'leak', 'normal'];
 const ENGINE_STATUSES = ['normal', 'misfire', 'battery_issue', 'unknown'];
